@@ -1,0 +1,16 @@
+{
+ "selected": [
+  "degree",
+  "neighbourhood",
+  "global",
+  "embedding",
+  "text_pair",
+  "text_node"
+ ],
+ "removed": [
+  [
+   "text_graph",
+   0.8788028007346189
+  ]
+ ]
+}

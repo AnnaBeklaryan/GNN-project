@@ -1,0 +1,35 @@
+model,features,AUC,accuracy
+LightGBM,all,0.8779,0.7996
+LightGBM,all graph groups,0.8798,0.7985
+LightGBM,all text groups,0.6771,0.6269
+LightGBM,only degree,0.8500,0.7688
+LightGBM,only neighbourhood,0.8542,0.7733
+LightGBM,only global,0.8674,0.7886
+LightGBM,only embedding,0.8508,0.7746
+LightGBM,only text_pair,0.5146,0.5076
+LightGBM,only text_node,0.5209,0.5104
+LightGBM,only text_graph,0.6641,0.6273
+LightGBM,without degree,0.8783,0.8011
+LightGBM,without neighbourhood,0.8735,0.7947
+LightGBM,without global,0.8753,0.7913
+LightGBM,without embedding,0.8730,0.7913
+LightGBM,without text_pair,0.8779,0.7973
+LightGBM,without text_node,0.8781,0.7992
+LightGBM,without text_graph,0.8788,0.8000
+Logistic regression,all,0.8761,0.7970
+Logistic regression,all graph groups,0.8769,0.7966
+Logistic regression,all text groups,0.5827,0.5492
+Logistic regression,only degree,0.8558,0.7759
+Logistic regression,only neighbourhood,0.8437,0.7621
+Logistic regression,only global,0.8696,0.7920
+Logistic regression,only embedding,0.7352,0.6598
+Logistic regression,only text_pair,0.5069,0.5004
+Logistic regression,only text_node,0.4978,0.4970
+Logistic regression,only text_graph,0.5887,0.5633
+Logistic regression,without degree,0.8745,0.7943
+Logistic regression,without neighbourhood,0.8725,0.7917
+Logistic regression,without global,0.8702,0.7875
+Logistic regression,without embedding,0.8743,0.7939
+Logistic regression,without text_pair,0.8762,0.7951
+Logistic regression,without text_node,0.8764,0.7966
+Logistic regression,without text_graph,0.8765,0.7966

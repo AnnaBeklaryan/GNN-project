@@ -1,0 +1,5 @@
+model,train_AUC
+Logistic regression,0.8849
+SVM (RBF),0.8861
+Random forest,0.9516
+LightGBM,0.9094

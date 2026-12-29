@@ -1,0 +1,57 @@
+model,split,AUC,accuracy
+"Logistic regression, 12 rounds",9,0.8767,0.8061
+"Logistic regression, 12 rounds",10,0.8799,0.7939
+"Logistic regression, 12 rounds",11,0.8875,0.8091
+"Logistic regression, 12 rounds",12,0.8899,0.8061
+"Logistic regression, 12 rounds",13,0.8671,0.7727
+"Logistic regression, 12 rounds",14,0.8923,0.8091
+"Logistic regression, 12 rounds",15,0.8823,0.8061
+"Logistic regression, 12 rounds",16,0.8853,0.8061
+"Random forest, 12 rounds",9,0.8812,0.8030
+"Random forest, 12 rounds",10,0.8756,0.7939
+"Random forest, 12 rounds",11,0.8860,0.8152
+"Random forest, 12 rounds",12,0.8942,0.8242
+"Random forest, 12 rounds",13,0.8757,0.7758
+"Random forest, 12 rounds",14,0.8960,0.8091
+"Random forest, 12 rounds",15,0.8845,0.8091
+"Random forest, 12 rounds",16,0.8847,0.8091
+"LightGBM, 12 rounds",9,0.8815,0.8091
+"LightGBM, 12 rounds",10,0.8842,0.8030
+"LightGBM, 12 rounds",11,0.8906,0.8152
+"LightGBM, 12 rounds",12,0.8906,0.8121
+"LightGBM, 12 rounds",13,0.8767,0.7909
+"LightGBM, 12 rounds",14,0.8971,0.8182
+"LightGBM, 12 rounds",15,0.8833,0.8030
+"LightGBM, 12 rounds",16,0.8845,0.8061
+Average of these three,9,0.8827,0.8121
+Average of these three,10,0.8823,0.8091
+Average of these three,11,0.8903,0.8152
+Average of these three,12,0.8935,0.8212
+Average of these three,13,0.8754,0.7788
+Average of these three,14,0.8974,0.8061
+Average of these three,15,0.8852,0.7970
+Average of these three,16,0.8868,0.8091
+MLP on pair features,9,0.8767,0.8061
+MLP on pair features,10,0.8810,0.7970
+MLP on pair features,11,0.8906,0.8091
+MLP on pair features,12,0.8921,0.8106
+MLP on pair features,13,0.8725,0.7879
+MLP on pair features,14,0.8983,0.8045
+MLP on pair features,15,0.8796,0.7879
+MLP on pair features,16,0.8889,0.8030
+GraphSAGE + pair features,9,0.8775,0.8061
+GraphSAGE + pair features,10,0.8812,0.7939
+GraphSAGE + pair features,11,0.8893,0.8121
+GraphSAGE + pair features,12,0.8925,0.8152
+GraphSAGE + pair features,13,0.8726,0.7879
+GraphSAGE + pair features,14,0.8992,0.8061
+GraphSAGE + pair features,15,0.8820,0.8030
+GraphSAGE + pair features,16,0.8890,0.8045
+Average of three + GraphSAGE,9,0.8816,0.8182
+Average of three + GraphSAGE,10,0.8825,0.8030
+Average of three + GraphSAGE,11,0.8904,0.8182
+Average of three + GraphSAGE,12,0.8938,0.8197
+Average of three + GraphSAGE,13,0.8753,0.7818
+Average of three + GraphSAGE,14,0.8981,0.8061
+Average of three + GraphSAGE,15,0.8848,0.8000
+Average of three + GraphSAGE,16,0.8877,0.8091

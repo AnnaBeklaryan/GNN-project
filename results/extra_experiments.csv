@@ -1,0 +1,8 @@
+model,tune_AUC,tune_acc,report_AUC,report_acc,sd_AUC,sd_acc
+"Logistic regression, 12 rounds",0.8780,0.8000,0.8826,0.8011,0.0076,0.0116
+"Random forest, 12 rounds",0.8788,0.8034,0.8848,0.8049,0.0070,0.0137
+"LightGBM, 12 rounds",0.8798,0.8011,0.8861,0.8072,0.0060,0.0080
+Average of these three,0.8812,0.8036,0.8867,0.8061,0.0065,0.0122
+MLP on pair features,0.8768,0.7977,0.8850,0.8008,0.0083,0.0084
+GraphSAGE + pair features,0.8772,0.7977,0.8854,0.8036,0.0081,0.0084
+Average of three + GraphSAGE,0.8809,0.8034,0.8868,0.8070,0.0068,0.0118

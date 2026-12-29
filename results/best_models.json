@@ -1,0 +1,48 @@
+{
+ "best": {
+  "Logistic regression": {
+   "params": {
+    "C": 0.3
+   },
+   "features": "selected"
+  },
+  "SVM (RBF)": {
+   "params": {
+    "C": 3,
+    "gamma": 0.003
+   },
+   "features": "selected"
+  },
+  "Random forest": {
+   "params": {
+    "min_samples_leaf": 10,
+    "max_features": 0.15
+   },
+   "features": "selected"
+  },
+  "LightGBM": {
+   "params": {
+    "n_estimators": 400,
+    "num_leaves": 4,
+    "min_child_samples": 40,
+    "colsample_bytree": 0.3
+   },
+   "features": "selected"
+  },
+  "GNN": {
+   "params": {
+    "kind": "sage",
+    "use_text": false,
+    "dropout": 0.3,
+    "dim": 32
+   },
+   "features": "-"
+  }
+ },
+ "ensemble": [
+  "LightGBM",
+  "Logistic regression",
+  "Random forest",
+  "GNN"
+ ]
+}
