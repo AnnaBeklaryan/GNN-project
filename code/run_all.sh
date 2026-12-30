@@ -1,6 +1,6 @@
 #!/bin/bash
 # Usage: bash run_all.sh <folder with node_information.csv, train.txt, test.txt>
-# Runs every step and writes ../submissions/submission_final.csv (about 40 minutes on 4 cores).
+# Runs all experiments and writes both submission CSVs (about 40 minutes on 4 cores).
 set -e
 DATA=$(realpath "${1:?give the data folder}"); cd "$(dirname "$0")"
 mkdir -p ../submissions

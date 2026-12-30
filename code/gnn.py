@@ -2,7 +2,8 @@
 
 The encoder turns every actor into a vector using the graph; the decoder scores a pair.
 In every epoch we hide a new random set of links, pass messages on the graph that remains and
-learn to separate hidden links from non-links, so the network never sees the link it scores.
+learn to separate hidden links from non-links; the positive target edges are absent
+from the message-passing graph for that training step.
 """
 import copy
 import torch, torch.nn as nn, torch.nn.functional as Fn

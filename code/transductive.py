@@ -13,9 +13,11 @@ in a second graph next to the known links:
 
 The final score is the average rank of passes 3-5. No test label is used anywhere. The links that
 train the model are hidden from the graph and mixed into the candidates, so they look like test pairs,
-and their weights come from cross-validation, never from a model that was trained on them.
+and their weights come from row-level out-of-fold predictions. A pair sampled in multiple rounds
+can occur in different folds; the procedure does not enforce pair-level independence.
 
-Splits 1-8 were used to choose the number of rounds and passes, splits 9-16 only to report.
+Splits 1-8 were used to choose the number of rounds (6) and passes (ranks of passes 3-5 are
+combined), splits 9-16 only to report.
 
 Usage: python3 transductive.py DATA RESULTS SUBMISSION_FILE [WORKERS]
 """

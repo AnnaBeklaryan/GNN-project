@@ -1,171 +1,138 @@
-\documentclass[10pt,a4paper]{article}
+\documentclass[11pt,a4paper]{article}
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
 \usepackage{lmodern}
-\usepackage[margin=2cm]{geometry}
-\usepackage{amsmath,amssymb}
-\usepackage{graphicx}
-\usepackage{booktabs}
-\usepackage{multicol}
-\usepackage{enumitem}
-\setlist{itemsep=1pt,parsep=0pt,topsep=2pt,leftmargin=*}
-\usepackage[skip=4pt]{caption}
-\usepackage{xurl}
+\usepackage[margin=2.1cm]{geometry}
+\usepackage{amsmath,booktabs,tabularx,enumitem,xcolor,titlesec}
 \usepackage[hidelinks]{hyperref}
-
-
+\definecolor{navy}{HTML}{1F3350}
+\titleformat{\section}{\large\bfseries\color{navy}}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\normalsize\bfseries\color{navy}}{\thesubsection}{0.5em}{}
+\titlespacing*{\section}{0pt}{8pt}{4pt}
+\titlespacing*{\subsection}{0pt}{9pt}{4pt}
+\setlength{\parindent}{0pt}\setlength{\parskip}{4pt}
+\setlist{itemsep=2pt,parsep=0pt,topsep=2pt,leftmargin=*}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
 \begin{document}
-
-% ============================================================
 \begin{titlepage}
-    \centering
-    \vspace*{5cm}
-    {\LARGE Predicting Missing Links in an Actor Network\par}
-    \vspace{0.6cm}
-    {\large ASDS: Graph Neural Networks\\ Kaggle Challenge\par}
-    \vspace{2cm}
-    {\large Kaggle team: \textbf{Two Minions}\par}
-    \vspace{1cm}
-    {\large Anna Beklaryan \qquad Nane Hakhverdyan\par}
-    \vspace{2cm}
-    {\large Instructor: Vahan Martirosyan\par}
-    \vspace{0.4cm}
-    {\large December 2026\par}
+\centering\vspace*{4.5cm}
+{\large ASDS --- Graph Neural Networks\par}\vspace{1.3cm}
+{\Huge\bfseries\color{navy} Predicting Missing Links\\[4pt] in an Actor Network\par}\vspace{1cm}
+{\Large Kaggle Challenge\par}\vspace{2cm}
+{\large\textbf{Kaggle team: Two Minions}\par}\vspace{0.8cm}
+{\large Anna Beklaryan \qquad Nane Hakhverdyan\par}\vspace{1.7cm}
+{\large Instructor: Vahan Martirosyan\par}\vspace{0.5cm}
+{\large December 2026\par}
 \end{titlepage}
 \setcounter{page}{1}
 
+\section{Feature engineering}
+\subsection{Dataset and validation}
+Our goal was to predict missing links between actors using their Wikipedia keywords and the structure of the known network. The dataset contains 3,597 actors, 932 binary keyword features, 5,248 known links, 5,248 known non-links and 3,498 test pairs.
 
-% ============================================================
-\section{Feature Engineering}
-\label{sec:features}
+To mimic the missing-link problem, we hide 330 known links and sample 330 non-links. We keep a random spanning tree so the graph stays connected. Features are calculated after removing the hidden edges, preventing the model from simply detecting their presence. We use six hiding rounds for regular training.
 
-\subsection{Data and leak-free features}
+We use 16 outer splits: eight for tuning and eight for evaluation. Models are selected by mean ROC AUC; accuracy is measured using the median predicted score as the threshold. The splits share the same underlying network.
 
-The data has 3{,}597 actors with 932 binary keyword features, 5{,}248 known links, 5{,}248 known non-links and 3{,}498 test pairs. One actor has 361 links, while most have only a few.
+\subsection{Initial features}
+We started with 38 features in seven groups. Since the order of two actors does not matter, we use symmetric pair features.
 
-A feature can leak the answer. If a known link stays in the graph while we compute its features, its two actors are at distance 1, and a model learns this shortcut. Test links are not in the graph, so the shortcut fails there. We therefore \textbf{hide 330 links, compute features on the remaining graph, and use the hidden links as positive examples}, together with 330 non-links. We repeat this 6 times per experiment and 12 times for our first submission. The given graph is connected even though the test links were deleted, so we only hide links whose removal keeps it connected.
+{\small\begin{tabularx}{\textwidth}{@{}L{2.5cm}Y@{}}
+\toprule
+\textbf{Group (size)} & \textbf{What we measured and why}\\ \midrule
+Degree (5) & Sum, minimum, maximum and product of degrees (log-transformed), plus a self-pair flag. Popular actors may have more connections [1]; all 31 training self-pairs are positive.\\
+Neighbourhood (10) & Common neighbours, Jaccard, Adamic--Adar [2] and resource allocation [3] capture shared connections, with the last two favouring rare neighbours. Min/max clustering [4], mean neighbour degree and core number describe the local environment.\\
+Global (7) & Shortest path, Katz [5], personalised PageRank (sum/min), PageRank (min/max) [6] and normalised three-hop walks [7]. These capture indirect connections.\\
+Embedding (3) & Dot product, cosine and Euclidean distances from 32-dimensional graph SVD embeddings. Actors close in the embedding space may be related.\\
+Text pair (5) & Shared keywords, keyword Jaccard, TF-IDF cosine, latent semantic cosine [8] and maximum shared IDF. These measure shared topics and rare terms.\\
+Text node (4) & Min/max/difference in keyword counts and a near-identical TF-IDF flag. These describe the information available about each actor.\\
+Text--graph (4) & Min/max/sum of cross-neighbourhood text similarities and shared links to textually similar nodes. Actors may be related through their neighbours' interests.\\ \bottomrule
+\end{tabularx}}
 
-\subsection{Features and motivation}
+Self-loops are excluded from adjacency matrices and handled separately by the self-pair feature. The text features use only the supplied processed keywords; no external actor information is used.
 
-Let $N(u)$ be the neighbours of actor $u$ and $d_u$ the number of them. We use seven groups of features from the known graph and the keywords, and two more in Section~\ref{sec:final}.
+\newpage
+\subsection{Which features helped?}
+We tested each group alone and then removed one group at a time from the full set. The table reports mean AUC on the eight tuning splits.
+
+\begin{center}\small
+\begin{tabular}{lcccc}
+\toprule
+& \multicolumn{2}{c}{\textbf{LightGBM}} & \multicolumn{2}{c}{\textbf{Logistic regression}}\\ \cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Feature group & Alone & Removed & Alone & Removed\\ \midrule
+Degree & .8500 & .8783 & .8558 & .8745\\
+Neighbourhood & .8542 & .8735 & .8437 & .8725\\
+Global & \textbf{.8674} & .8753 & \textbf{.8696} & .8702\\
+Embedding & .8508 & .8730 & .7352 & .8743\\
+Text pair & .5146 & .8779 & .5069 & .8762\\
+Text node & .5209 & .8781 & .4978 & .8764\\
+Text--graph & .6641 & .8788 & .5887 & .8765\\ \midrule
+All graph groups & .8798 & -- & .8769 & --\\
+All text groups & .6771 & -- & .5827 & --\\
+All features & .8779 & -- & .8761 & --\\ \bottomrule
+\end{tabular}\end{center}
+
+Graph features were much more useful than keywords alone. Global features were the strongest individual group. We used backward elimination with LightGBM: removing the text--graph group improved AUC from .8779 to .8788. All four classical models preferred the remaining 34 features over the original 38.
+
+\subsection{Using the unlabelled test pairs}
+We noticed that actors appearing in many test pairs also tend to have more known links (degree correlation .70, compared with $-.03$ for known non-links). This motivated a second approach: treating the unlabelled pairs as an additional candidate graph.
 \begin{itemize}
-    \item \textbf{Degree} (5): sum, minimum, maximum and product of $d_u$ and $d_v$. Famous actors appear on many pages and gain links more easily (preferential attachment~\cite{ba}). A flag marks an actor paired with itself; all 31 such training pairs are links.
-    \item \textbf{Neighbourhood} (10): common neighbours, Jaccard, Adamic-Adar $\sum_{w \in N(u) \cap N(v)} 1/\log d_w$~\cite{aa} and resource allocation~\cite{ra}. Actors who share co-stars may be linked, and a rare shared neighbour is stronger evidence than a famous one. Clustering~\cite{ws}, average neighbour degree and core number describe the area around each actor.
-    \item \textbf{Global} (7): shortest path length, Katz index~\cite{katz}, PageRank and personalised PageRank~\cite{pagerank}, and normalised paths of length 3~\cite{l3}. The graph is sparse and few pairs share a neighbour, so longer paths are needed. Many of these scores are compared in~\cite{lnk}.
-    \item \textbf{Embedding} (3): dot product, cosine and distance from a 32-dimensional SVD of the normalised adjacency matrix. They show if two actors are in the same region of the graph.
-    \item \textbf{Text pair} (5): shared keywords, keyword Jaccard, TF-IDF cosine, cosine after latent semantic analysis~\cite{lsa}, and the rarity of the rarest shared keyword. Actors from the same film or country may share words.
-    \item \textbf{Text node} (4): numbers of keywords and a flag for identical keywords.
-    \item \textbf{Text-graph} (4): similarity between the keywords of $u$ and those of the neighbours of $v$, and links from $v$ to actors whose keywords are similar to those of $u$.
+\item \textbf{Pass 0 (19 features):} 16 structural features, shared keywords, TF-IDF cosine and the self-pair flag.
+\item \textbf{Pass 1 (26 features):} add seven candidate-graph features: min/max/sum candidate degrees, two types of two-hop paths, and min/max candidate-to-known degree ratios.
+\item \textbf{Passes 2--5 (43 features):} weight candidate edges by the previous predicted probabilities, rather than assigning hard labels [9]. Recompute 16 structural features and include the previous prediction. This lets likely missing links inform later predictions.
 \end{itemize}
 
-\subsection{Experiments on feature combinations}
+\begin{center}\small
+\begin{tabular}{lccc}
+\toprule
+Method & Tuning AUC & Eval. AUC & Eval. accuracy\\ \midrule
+Pass 0 & .8778 & .8837 & .8038 $\pm$ .0124\\
+Pass 1 & .8878 & .8949 & .8129 $\pm$ .0107\\
+Pass 2 & .8966 & .9036 & .8212 $\pm$ .0113\\
+Passes 3--5 (combined ranks) & .8980 & \textbf{.9053} & \textbf{.8216 $\pm$ .0113}\\ \bottomrule
+\end{tabular}\end{center}
 
-Figure~\ref{fig:features} tests each group alone and removes each group from the full set.
+We chose the number of rounds and passes on the tuning splits only. Four-fold out-of-fold predictions are used for training rows; repeated pairs can still occur across folds. No test labels are used. The results show that most of the gain comes from the first two additional passes. This improvement may depend on how the test pairs were sampled.
 
-\begin{figure}[!htb]
-    \centering
-    \includegraphics[width=0.74\textwidth]{figures/feature_groups.png}
-    \caption{Feature experiments on the tuning splits. Left: only these features. Right: without one group.}
-    \label{fig:features}
-\end{figure}
+\newpage
+\section{Model tuning and comparison}
+We tuned the models by grid search on the first eight splits. The remaining splits were used to compare performance. Logistic regression and SVM use training-set standardisation.
 
-The global group is the best single group. The graph groups overlap: removing any one of them costs less than 0.01 AUC, because the others carry similar information. The keyword features of the pair itself are close to guessing. The reason is visible in the data: the average keyword cosine is 0.159 for links and 0.162 for non-links. Text-graph features have some signal alone, but add nothing to the graph features.
-
-\textbf{Selection.} We used backward elimination with LightGBM: remove the group whose removal gives the best AUC, and stop when every removal lowers it. This removed only the text-graph group, and the AUC changed very little (0.878 to 0.879). We then tuned the classifiers with both the full set (38 features) and the selected set (34 features).
-
-
-\subsection{Features from the unlabelled test pairs}
-\label{sec:final}
-
-\textbf{Motivation.} Known non-links look like random pairs: how many non-links an actor has is almost uncorrelated with the number of links ($-0.03$). The number of \emph{test} pairs that contain an actor, however, has a correlation of 0.70 with the known links of this actor. So the list of test pairs is informative even without labels. We use it in a \emph{transductive} way, and never use test labels, which we do not have. We call the test pairs, mixed with the hidden links and non-links used for training, \emph{candidates}.
-\begin{itemize}
-    \item \textbf{Candidate graph} (7, pass 1): how many other candidate pairs contain $u$ and $v$, also relative to their degree, and short paths that use candidate pairs. They capture popularity that the deleted links hide.
-    \item \textbf{Predicted links} (17, passes 2--5): every candidate is added to the known graph as a link weighted by its predicted probability from the previous pass, similar to pseudo-labels~\cite{pseudo}. We add this probability and 16 graph features of the completed graph. They capture the network as it may have looked before the deletion. For training pairs the probabilities come from 4-fold cross-validation, so no model scores a pair it was trained on.
-\end{itemize}
-
-\begin{table}[!htb]
-    \centering\small
-    \caption{Effect of the test-pair features (average of logistic regression, random forest and LightGBM).}
-    \label{tab:passes}
-    \begin{tabular}{lccc}
-        \toprule
-        Features & AUC, splits 1--8 & AUC, splits 9--16 & Accuracy, splits 9--16 \\
-        \midrule
-        Known graph and keyword pair features & 0.878 & 0.884 & $0.804 \pm 0.012$ \\
-        + candidate graph (pass 1) & 0.888 & 0.895 & $0.813 \pm 0.011$ \\
-        + predicted links (pass 2) & 0.897 & 0.904 & $0.821 \pm 0.011$ \\
-        Average of passes 3--5 (submitted) & 0.898 & 0.905 & $0.822 \pm 0.011$ \\
-        \bottomrule
-    \end{tabular}
-\end{table}
-
-Table~\ref{tab:passes} shows that both groups help and that more than three passes change little. Part of the gain comes from how the test pairs were chosen (random pairs as non-links), so it may be smaller on other data.
-
-
-% ============================================================
-\section{Model Tuning and Comparison}
-\label{sec:models}
-
-\subsection{Procedure}
-
-We made 16 validation splits. Each split hides 330 links and 330 non-links from every model, and the training examples are built only from the rest. \textbf{Splits 1--8 are used for all choices} (features, parameters, ensemble) and \textbf{splits 9--16 only for the final comparison}. We tune with a grid search on the mean AUC, which is less noisy than accuracy. For accuracy, we label the top half of the scores as links, because exactly half of the training pairs are links. Both sets of splits come from the same known pairs, so they are not fully independent.
-
-\subsection{Models and overfitting control}
-
-\begin{itemize}
-    \item \textbf{Logistic regression} on standardised features. We tuned the inverse strength $C$ of the L2 penalty (0.003 to 3, best 0.3). The model is linear, so it has little room to overfit.
-    \item \textbf{SVM} with RBF kernel~\cite{svm} on standardised features. We tuned $C$ (0.3 to 3, best 3) and $\gamma$ (0.003 to 0.03, best 0.003). A small $\gamma$ gives a smooth boundary.
-    \item \textbf{Random forest}~\cite{rf} with 400 trees. We tuned the minimum leaf size (3, 10, 25, best 10) and the share of features tried at each split (0.15, 0.4, best 0.15). Larger leaves stop the trees from memorising single pairs.
-    \item \textbf{LightGBM}~\cite{lgbm}. We tuned the number of trees (100 to 400, best 400) and the leaves per tree (4 to 16, best 4). Small trees, a learning rate of 0.03, and random samples of 70\% of the rows and 30\% of the features limit overfitting.
-    \item \textbf{GNN.} Two message-passing layers give each actor a vector, and a small network scores the pair from both vectors and degrees. We tuned the layer type (GCN~\cite{gcn} or GraphSAGE~\cite{sage}), keywords as input (yes or no), dropout (0.3, 0.6) and vector size (32, 64). The best is GraphSAGE without keywords, with dropout 0.3 and size 32. Every epoch hides a new random set of links, so the network never sees the link it scores; SEAL~\cite{seal} also removes the target link. We also use weight decay and early stopping on 200 inner validation links and 200 non-links.
-    \item \textbf{GraphSAGE + pair features.} The plain GNN does not see our handmade features. In this version the scoring network also receives them, an idea similar to BUDDY~\cite{buddy}. We fixed its settings (size 32, dropout 0.5) and trained on 12 rounds of hidden links instead of 6, using two of them for early stopping.
-\end{itemize}
+{\small\begin{tabularx}{\textwidth}{@{}L{3.2cm}Y@{}}
+\toprule
+Model & Tuning and overfitting control (selected values in bold)\\ \midrule
+Logistic regression & $C=\{.003,.03,\mathbf{.3},3\}$. The L2 penalty keeps the weights small.\\
+SVM (RBF) [10] & $C=\{.3,1,\mathbf{3}\}$; $\gamma=\{\mathbf{.003},.01,.03\}$. A small $\gamma$ gives a smooth boundary.\\
+Random forest [11] & 400 trees; min leaf size $\{3,\mathbf{10},25\}$; feature fraction $\{\mathbf{.15},.4\}$. Larger leaves stop the trees from memorising single pairs.\\
+LightGBM [12] & Trees $\{100,200,\mathbf{400}\}$; leaves $\{\mathbf{4},8,16\}$; learning rate .03, min child size 40. Small trees and random samples of rows (.7) and features (.3) limit overfitting.\\
+GNN & GCN [13] vs.\ GraphSAGE [14], keywords on/off, dropout .3/.6, embedding size 32/64. Best: GraphSAGE, no keywords, dropout .3, dimension 32. Two layers, Adam, weight decay and early stopping on inner validation.\\
+GraphSAGE + features & Dimension 32, dropout .5, weight decay; 34 pair features added to the decoder [15]. Ten hiding rounds for training, two for early stopping. MLP without graph layers as a baseline.\\ \bottomrule
+\end{tabularx}}
 
 \subsection{Results}
+\begin{center}\small
+\begin{tabular}{lcccc}
+\toprule
+Model & Train AUC & Tune AUC & Eval. AUC & Eval. accuracy\\ \midrule
+Logistic regression & .8849 & .8774 & .8805 & .7981 $\pm$ .0119\\
+SVM & .8861 & .8740 & .8802 & .7970 $\pm$ .0116\\
+Random forest & .9516 & .8764 & .8820 & .8049 $\pm$ .0135\\
+LightGBM & .9094 & .8789 & .8831 & .8027 $\pm$ .0136\\
+GraphSAGE & -- & .8621 & .8626 & .7739 $\pm$ .0096\\
+MLP + pair features & -- & .8768 & .8850 & .8008 $\pm$ .0084\\
+GraphSAGE + pair features & -- & .8772 & .8854 & .8036 $\pm$ .0084\\
+First ensemble & -- & .8807 & .8842 & .8019 $\pm$ .0168\\
+\textbf{Final method} & -- & .8980 & \textbf{.9053} & \textbf{.8216 $\pm$ .0113}\\ \bottomrule
+\end{tabular}\end{center}
 
-\begin{figure}[!htb]
-    \centering
-    \includegraphics[width=0.72\textwidth]{figures/model_comparison.png}
-    \caption{Model comparison. Each dot is the accuracy on one of the splits 9--16.}
-    \label{fig:models}
-\end{figure}
+Accuracy is mean $\pm$ standard deviation across evaluation splits. Random forest shows the largest training--validation gap. Plain GraphSAGE performed worse; adding pair features helped, although the MLP achieved a similar result. We therefore focused on engineered features for the final submission.
 
-Figure~\ref{fig:models} shows that the first four models are practically equal: their differences in accuracy are smaller than the variation between splits. The random forest has the largest gap between training and final AUC, but this does not give a worse final score.
+\subsection{Final submission}
+Our first ensemble (LightGBM, logistic regression, random forest and GraphSAGE) scored .79492 on the public leaderboard. The final method averages logistic regression ($C=.3$), random forest (200 trees) and LightGBM (250 trees) at every pass, retaining the other selected settings. Predictions are averaged over six hiding rounds and, for submission, four seeds. We combine ranks from passes 3--5 and label the top 1,749 pairs as links.
 
-The plain GNN is weaker. A likely reason is that it must learn from a small, sparse graph what the handmade features give directly, and two layers do not see long paths. Keywords as input lowered its best tuning AUC from 0.862 to 0.856, which agrees with Figure~\ref{fig:features}. With pair features as input, GraphSAGE reaches the level of the other models. However, the same network without graph layers has almost the same final AUC (0.885), so the gain comes from the features and not from message passing.
+The final public Kaggle score is \textbf{.82598}, compared with .79492 initially. The private score is unknown. The provided code and README contain the commands for reproducing both submissions from the competition data.
 
-\textbf{First ensemble.} We added models one at a time to an average of score ranks while the tuning AUC improved. This selected LightGBM, logistic regression, random forest and the plain GNN, our first submission. Its public Kaggle score is 0.79492.
-
-Training on 12 rounds of hidden links instead of 6 gave no clear gain (accuracy 0.806). Very different models all stop at about 80\% accuracy, which suggests that the limit is the information in the features and not the classifier. This led us to the features of Section~\ref{sec:final}.
-
-\textbf{Final model.} The submission uses the features of Section~\ref{sec:final} and averages logistic regression, random forest and LightGBM over 6 rounds of hidden links, passes 3--5 and 4 random seeds. Rounds and passes were chosen on splits 1--8; the classifiers use fixed settings close to the best ones above. On splits 9--16 the accuracy rises from 0.802 to 0.822. The public Kaggle score is \textbf{0.82598}, compared with 0.79492 for the first ensemble.
-
-\textbf{Reproducibility.} \texttt{code/run\_all.sh} runs every step with fixed seeds on the competition data only; \texttt{code/transductive.py} alone writes the final submission.
-
-
-% ============================================================
-{\footnotesize
-\begin{multicols}{2}
-\begin{thebibliography}{99}
-\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}
-\bibitem{ba} A.-L.~Barab\'asi and R.~Albert. Emergence of scaling in random networks. \emph{Science}, 1999.
-\bibitem{aa} L.~Adamic and E.~Adar. Friends and neighbors on the Web. \emph{Social Networks}, 2003.
-\bibitem{ra} T.~Zhou, L.~L\"u and Y.-C.~Zhang. Predicting missing links via local information. \emph{Eur.\ Phys.\ J.\ B}, 2009.
-\bibitem{ws} D.~Watts and S.~Strogatz. Collective dynamics of `small-world' networks. \emph{Nature}, 1998.
-\bibitem{katz} L.~Katz. A new status index derived from sociometric analysis. \emph{Psychometrika}, 1953.
-\bibitem{pagerank} L.~Page et al. The PageRank citation ranking: Bringing order to the Web. Stanford InfoLab, 1999.
-\bibitem{l3} I.~Kov\'acs et al. Network-based prediction of protein interactions. \emph{Nature Communications}, 2019.
-\bibitem{lnk} D.~Liben-Nowell and J.~Kleinberg. The link-prediction problem for social networks. \emph{JASIST}, 2007.
-\bibitem{lsa} S.~Deerwester et al. Indexing by latent semantic analysis. \emph{JASIS}, 1990.
-\bibitem{svm} C.~Cortes and V.~Vapnik. Support-vector networks. \emph{Machine Learning}, 1995.
-\bibitem{rf} L.~Breiman. Random forests. \emph{Machine Learning}, 2001.
-\bibitem{lgbm} G.~Ke et al. LightGBM: A highly efficient gradient boosting decision tree. In \emph{NeurIPS}, 2017.
-\bibitem{gcn} T.~Kipf and M.~Welling. Semi-supervised classification with graph convolutional networks. In \emph{ICLR}, 2017.
-\bibitem{sage} W.~Hamilton, R.~Ying and J.~Leskovec. Inductive representation learning on large graphs. In \emph{NeurIPS}, 2017.
-\bibitem{seal} M.~Zhang and Y.~Chen. Link prediction based on graph neural networks. In \emph{NeurIPS}, 2018.
-\bibitem{buddy} B.~Chamberlain et al. Graph neural networks for link prediction with subgraph sketching. In \emph{ICLR}, 2023.
-\bibitem{pseudo} D.-H.~Lee. Pseudo-label: The simple and efficient semi-supervised learning method for deep neural networks. In \emph{ICML Workshop}, 2013.
-\end{thebibliography}
-\end{multicols}}
-
+\vspace{4pt}
+{\footnotesize\textbf{References.} [1] Barab\'asi and Albert, Science, 1999; [2] Adamic and Adar, Social Networks, 2003; [3] Zhou et al., EPJ B, 2009; [4] Watts and Strogatz, Nature, 1998; [5] Katz, Psychometrika, 1953; [6] Page et al., PageRank, 1999; [7] Kov\'acs et al., Nat.\ Commun., 2019; [8] Deerwester et al., JASIS, 1990; [9] Lee, ICML Workshop, 2013; [10] Cortes and Vapnik, Mach.\ Learn., 1995; [11] Breiman, Mach.\ Learn., 2001; [12] Ke et al., NeurIPS, 2017; [13] Kipf and Welling, ICLR, 2017; [14] Hamilton et al., NeurIPS, 2017; [15] Chamberlain et al., ICLR, 2023.\par}
 \end{document}

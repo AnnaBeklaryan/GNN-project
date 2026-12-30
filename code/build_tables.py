@@ -1,6 +1,6 @@
 """Step 1: build and cache the feature tables used by every experiment.
 
-* 16 validation splits (0-7 for tuning, 8-15 for reporting). Each hides 330 links + 330 non-links that no model may see.
+* 16 validation splits (0-7 for tuning, 8-15 for reporting). Each holds out 330 links + 330 non-links from supervised training.
   The training rows of a split come from hiding links again inside the REMAINING graph.
 * final tables: training rows from the full graph, and the test rows.
 """

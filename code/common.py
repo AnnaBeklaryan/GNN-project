@@ -172,7 +172,7 @@ class GraphFeatures:
 
 def training_table(pos, neg, n, text, rng, rounds, k):
     """Leak-free training rows: `rounds` times, hide k links and describe them (plus negatives)
-    on the graph that remains. Returns features, labels and pair ids."""
+    on the graph that remains. Returns features and labels."""
     F, y = [], []
     for _ in range(rounds):
         kept, hidden = hide_edges(pos, n, k, rng)
