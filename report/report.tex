@@ -1,13 +1,14 @@
-\documentclass[11pt,a4paper]{article}
+\documentclass[10pt,a4paper]{article}
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
 \usepackage{lmodern}
-\usepackage[margin=2.3cm]{geometry}
+\usepackage[margin=2cm]{geometry}
 \usepackage{amsmath,amssymb}
 \usepackage{graphicx}
 \usepackage{booktabs}
+\usepackage{multicol}
 \usepackage{enumitem}
-\setlist{itemsep=2pt,parsep=0pt,topsep=4pt,leftmargin=*}
+\setlist{itemsep=1pt,parsep=0pt,topsep=2pt,leftmargin=*}
 \usepackage[skip=4pt]{caption}
 \usepackage{xurl}
 \usepackage[hidelinks]{hyperref}
@@ -40,13 +41,13 @@
 
 \subsection{Data and leak-free features}
 
-The data has 3{,}597 actors with 932 binary keyword features, 5{,}248 known links, 5{,}248 known non-links and 3{,}498 test pairs. Actors have 5.4 keywords on average. One actor has 361 links, while most actors have only a few.
+The data has 3{,}597 actors with 932 binary keyword features, 5{,}248 known links, 5{,}248 known non-links and 3{,}498 test pairs. One actor has 361 links, while most have only a few.
 
-A feature can leak the answer. If a known link stays in the graph while we compute its features, its two actors are at distance 1, and a model learns this shortcut. Test links are not in the graph, so the shortcut fails there. We therefore \textbf{hide 330 links, compute features on the remaining graph, and use the hidden links as positive examples}, together with 330 non-links. We repeat this 6 times per experiment and 12 times for our first submission. The given graph is connected even though the test links were deleted, so we only hide links whose removal keeps it connected. This makes the training pairs similar to the test pairs.
+A feature can leak the answer. If a known link stays in the graph while we compute its features, its two actors are at distance 1, and a model learns this shortcut. Test links are not in the graph, so the shortcut fails there. We therefore \textbf{hide 330 links, compute features on the remaining graph, and use the hidden links as positive examples}, together with 330 non-links. We repeat this 6 times per experiment and 12 times for our first submission. The given graph is connected even though the test links were deleted, so we only hide links whose removal keeps it connected.
 
 \subsection{Features and motivation}
 
-Let $N(u)$ be the neighbours of actor $u$ and $d_u$ the number of them. We use seven groups of features.
+Let $N(u)$ be the neighbours of actor $u$ and $d_u$ the number of them. We use seven groups of features from the known graph and the keywords, and two more in Section~\ref{sec:final}.
 \begin{itemize}
     \item \textbf{Degree} (5): sum, minimum, maximum and product of $d_u$ and $d_v$. Famous actors appear on many pages and gain links more easily (preferential attachment~\cite{ba}). A flag marks an actor paired with itself; all 31 such training pairs are links.
     \item \textbf{Neighbourhood} (10): common neighbours, Jaccard, Adamic-Adar $\sum_{w \in N(u) \cap N(v)} 1/\log d_w$~\cite{aa} and resource allocation~\cite{ra}. Actors who share co-stars may be linked, and a rare shared neighbour is stronger evidence than a famous one. Clustering~\cite{ws}, average neighbour degree and core number describe the area around each actor.
@@ -63,14 +64,42 @@ Figure~\ref{fig:features} tests each group alone and removes each group from the
 
 \begin{figure}[!htb]
     \centering
-    \includegraphics[width=0.88\textwidth]{figures/feature_groups.png}
+    \includegraphics[width=0.74\textwidth]{figures/feature_groups.png}
     \caption{Feature experiments on the tuning splits. Left: only these features. Right: without one group.}
     \label{fig:features}
 \end{figure}
 
-The global group is the best single group. The graph groups overlap: removing any one of them costs less than 0.01 AUC, because the others carry similar information. The keyword features of the pair itself are close to guessing. The reason is visible in the data: the average keyword cosine is 0.159 for links and 0.162 for non-links. Text-graph features have some signal alone, but they also use the graph, and they add nothing to the graph features.
+The global group is the best single group. The graph groups overlap: removing any one of them costs less than 0.01 AUC, because the others carry similar information. The keyword features of the pair itself are close to guessing. The reason is visible in the data: the average keyword cosine is 0.159 for links and 0.162 for non-links. Text-graph features have some signal alone, but add nothing to the graph features.
 
 \textbf{Selection.} We used backward elimination with LightGBM: remove the group whose removal gives the best AUC, and stop when every removal lowers it. This removed only the text-graph group, and the AUC changed very little (0.878 to 0.879). We then tuned the classifiers with both the full set (38 features) and the selected set (34 features).
+
+
+\subsection{Features from the unlabelled test pairs}
+\label{sec:final}
+
+\textbf{Motivation.} Known non-links look like random pairs: how many non-links an actor has is almost uncorrelated with the number of links ($-0.03$). The number of \emph{test} pairs that contain an actor, however, has a correlation of 0.70 with the known links of this actor. So the list of test pairs is informative even without labels. We use it in a \emph{transductive} way, and never use test labels, which we do not have. We call the test pairs, mixed with the hidden links and non-links used for training, \emph{candidates}.
+\begin{itemize}
+    \item \textbf{Candidate graph} (7, pass 1): how many other candidate pairs contain $u$ and $v$, also relative to their degree, and short paths that use candidate pairs. They capture popularity that the deleted links hide.
+    \item \textbf{Predicted links} (17, passes 2--5): every candidate is added to the known graph as a link weighted by its predicted probability from the previous pass, similar to pseudo-labels~\cite{pseudo}. We add this probability and 16 graph features of the completed graph. They capture the network as it may have looked before the deletion. For training pairs the probabilities come from 4-fold cross-validation, so no model scores a pair it was trained on.
+\end{itemize}
+
+\begin{table}[!htb]
+    \centering\small
+    \caption{Effect of the test-pair features (average of logistic regression, random forest and LightGBM).}
+    \label{tab:passes}
+    \begin{tabular}{lccc}
+        \toprule
+        Features & AUC, splits 1--8 & AUC, splits 9--16 & Accuracy, splits 9--16 \\
+        \midrule
+        Known graph and keyword pair features & 0.878 & 0.884 & $0.804 \pm 0.012$ \\
+        + candidate graph (pass 1) & 0.888 & 0.895 & $0.813 \pm 0.011$ \\
+        + predicted links (pass 2) & 0.897 & 0.904 & $0.821 \pm 0.011$ \\
+        Average of passes 3--5 (submitted) & 0.898 & 0.905 & $0.822 \pm 0.011$ \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Table~\ref{tab:passes} shows that both groups help and that more than three passes change little. Part of the gain comes from how the test pairs were chosen (random pairs as non-links), so it may be smaller on other data.
 
 
 % ============================================================
@@ -79,7 +108,7 @@ The global group is the best single group. The graph groups overlap: removing an
 
 \subsection{Procedure}
 
-We made 16 validation splits. Each split hides 330 links and 330 non-links from every model, and the training examples are built only from the rest. \textbf{Splits 1--8 are used for all choices} (features, parameters, ensemble) and \textbf{splits 9--16 only for the final comparison}. We tune with a grid search on the mean AUC, which is less noisy than accuracy. For accuracy, we label the top half of the scores as links, because exactly half of the training pairs are links. All splits come from the same known pairs, so the two sets of splits are not fully independent.
+We made 16 validation splits. Each split hides 330 links and 330 non-links from every model, and the training examples are built only from the rest. \textbf{Splits 1--8 are used for all choices} (features, parameters, ensemble) and \textbf{splits 9--16 only for the final comparison}. We tune with a grid search on the mean AUC, which is less noisy than accuracy. For accuracy, we label the top half of the scores as links, because exactly half of the training pairs are links. Both sets of splits come from the same known pairs, so they are not fully independent.
 
 \subsection{Models and overfitting control}
 
@@ -96,56 +125,27 @@ We made 16 validation splits. Each split hides 330 links and 330 non-links from 
 
 \begin{figure}[!htb]
     \centering
-    \includegraphics[width=0.8\textwidth]{figures/model_comparison.png}
+    \includegraphics[width=0.72\textwidth]{figures/model_comparison.png}
     \caption{Model comparison. Each dot is the accuracy on one of the splits 9--16.}
     \label{fig:models}
 \end{figure}
 
-Figure~\ref{fig:models} shows that the first four models are practically equal: their differences in accuracy are smaller than the variation between splits. The random forest has the largest gap between training and final AUC and the linear model the smallest, but the larger gap does not give a worse final score.
+Figure~\ref{fig:models} shows that the first four models are practically equal: their differences in accuracy are smaller than the variation between splits. The random forest has the largest gap between training and final AUC, but this does not give a worse final score.
 
 The plain GNN is weaker. A likely reason is that it must learn from a small, sparse graph what the handmade features give directly, and two layers do not see long paths. Keywords as input lowered its best tuning AUC from 0.862 to 0.856, which agrees with Figure~\ref{fig:features}. With pair features as input, GraphSAGE reaches the level of the other models. However, the same network without graph layers has almost the same final AUC (0.885), so the gain comes from the features and not from message passing.
 
-\textbf{First ensemble.} We added models one at a time to an average of score ranks while the tuning AUC improved. This selected LightGBM, logistic regression, random forest and the plain GNN. This was our first submission, because it had the best tuning AUC of the models in this comparison, although its final accuracy is not better than that of the best single models. It is trained on all known pairs, with 5 random starts for the GNN, and labels the top half of the test pairs as links. Its public Kaggle score is 0.79492, close to our own estimate.
+\textbf{First ensemble.} We added models one at a time to an average of score ranks while the tuning AUC improved. This selected LightGBM, logistic regression, random forest and the plain GNN, our first submission. Its public Kaggle score is 0.79492.
 
-\textbf{What did not help.} We also trained the feature-based models on 12 rounds of hidden links instead of 6. An average of logistic regression, random forest and LightGBM then has a tuning AUC of 0.881 and a final accuracy of 0.806. This is not a clear gain. Very different models all stop at about 80\% accuracy. This suggests that the limit comes from the information in our features and not from the classifier.
+Training on 12 rounds of hidden links instead of 6 gave no clear gain (accuracy 0.806). Very different models all stop at about 80\% accuracy, which suggests that the limit is the information in the features and not the classifier. This led us to the features of Section~\ref{sec:final}.
 
-\subsection{Final model: using the unlabelled test pairs}
-\label{sec:final}
+\textbf{Final model.} The submission uses the features of Section~\ref{sec:final} and averages logistic regression, random forest and LightGBM over 6 rounds of hidden links, passes 3--5 and 4 random seeds. Rounds and passes were chosen on splits 1--8; the classifiers use fixed settings close to the best ones above. On splits 9--16 the accuracy rises from 0.802 to 0.822. The public Kaggle score is \textbf{0.82598}, compared with 0.79492 for the first ensemble.
 
-\textbf{Motivation.} If the features are the limit, we need new information. Known non-links look like random pairs: the number of non-links of an actor has almost no correlation with the number of links ($-0.03$). Links gather around popular actors. The number of test pairs that contain an actor has a correlation of 0.70 with the known links of this actor. So the list of test pairs is informative, even without labels. Learning that also uses the unlabelled test inputs is called \emph{transductive}. We never use test labels, which we do not have.
-
-\textbf{Method.} We call all pairs without a visible label \emph{candidates}: the test pairs, mixed with the hidden links and the non-links that we use for training. We predict in several passes.
-\begin{itemize}
-    \item \textbf{Pass 1} adds features of the graph formed by the candidates: how many other candidate pairs contain $u$ and $v$, and short paths that use candidate pairs.
-    \item \textbf{Passes 2--5} add every candidate to the known graph as a link, weighted by its predicted probability from the previous pass. We then compute the graph features again. For training pairs these probabilities come from 4-fold cross-validation, so a model never scores a pair it was trained on.
-\end{itemize}
-Every pass averages logistic regression, random forest and LightGBM over 6 rounds of hidden links. The final score is the average rank of passes 3--5. We chose the number of rounds and passes on splits 1--8.
-
-\begin{table}[!htb]
-    \centering
-    \caption{Effect of the passes. The last row is the submitted method. All rows use the same three classifiers.}
-    \label{tab:passes}
-    \begin{tabular}{lccc}
-        \toprule
-        Features & Tuning AUC & Final AUC & Final accuracy \\
-        \midrule
-        Known graph only & 0.878 & 0.884 & $0.804 \pm 0.012$ \\
-        Pass 1: with candidate graph & 0.888 & 0.895 & $0.813 \pm 0.011$ \\
-        Pass 2: with predicted links & 0.897 & 0.904 & $0.821 \pm 0.011$ \\
-        Average of passes 3--5 & 0.898 & 0.905 & $0.822 \pm 0.011$ \\
-        \bottomrule
-    \end{tabular}
-\end{table}
-
-\textbf{Result.} Table~\ref{tab:passes} shows that both ideas help, and that more than three passes change little. On splits 9--16 the accuracy rises from 0.802 for the first ensemble to 0.822. The submission averages 4 random seeds, trains on all known pairs and labels the top half of the test pairs as links. Its public Kaggle score is \textbf{0.82598}, compared with 0.79492 for the first ensemble and close to our own estimate.
-
-\textbf{Limitation.} Part of the gain comes from how the test pairs were chosen, with random pairs as non-links. The method needs a list of candidate pairs of this kind, and would help less if the non-links were chosen differently.
-
-\textbf{Reproducibility.} The script \texttt{code/run\_all.sh} runs every step with fixed seeds on the competition data only. The final submission is written by \texttt{code/transductive.py}. Small differences between computers are possible: on a second machine, the first ensemble gave the same label for 98.9\% of the test pairs.
+\textbf{Reproducibility.} \texttt{code/run\_all.sh} runs every step with fixed seeds on the competition data only; \texttt{code/transductive.py} alone writes the final submission.
 
 
 % ============================================================
 {\footnotesize
+\begin{multicols}{2}
 \begin{thebibliography}{99}
 \setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}
 \bibitem{ba} A.-L.~Barab\'asi and R.~Albert. Emergence of scaling in random networks. \emph{Science}, 1999.
@@ -164,6 +164,8 @@ Every pass averages logistic regression, random forest and LightGBM over 6 round
 \bibitem{sage} W.~Hamilton, R.~Ying and J.~Leskovec. Inductive representation learning on large graphs. In \emph{NeurIPS}, 2017.
 \bibitem{seal} M.~Zhang and Y.~Chen. Link prediction based on graph neural networks. In \emph{NeurIPS}, 2018.
 \bibitem{buddy} B.~Chamberlain et al. Graph neural networks for link prediction with subgraph sketching. In \emph{ICLR}, 2023.
-\end{thebibliography}}
+\bibitem{pseudo} D.-H.~Lee. Pseudo-label: The simple and efficient semi-supervised learning method for deep neural networks. In \emph{ICML Workshop}, 2013.
+\end{thebibliography}
+\end{multicols}}
 
 \end{document}
