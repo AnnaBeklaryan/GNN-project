@@ -57,7 +57,7 @@ tr = pd.read_csv(f"{R}/train_auc.csv").set_index("model").train_AUC
 s = pd.concat([pd.read_csv(f"{R}/split_scores.csv"), pd.read_csv(f"{R}/split_scores_extra.csv")])
 models = {"Logistic regression": "Logistic regression", "SVM (RBF)": "SVM (RBF)", "Random forest": "Random forest",
           "LightGBM": "LightGBM", "GNN": "GNN (GraphSAGE)", "GraphSAGE + pair features": "GraphSAGE + pair features",
-          "Ensemble": "Ensemble (submitted)"}
+          "Ensemble": "Ensemble (first)"}
 COLX = [1.12, 1.31, 1.49, 1.67]                        # x positions of the four number columns
 fig, a = plt.subplots(figsize=(6.5, 2.05))
 fig.subplots_adjust(left=0.29, right=0.675, top=0.83, bottom=0.2)

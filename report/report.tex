@@ -42,7 +42,7 @@
 
 The data has 3{,}597 actors with 932 binary keyword features, 5{,}248 known links, 5{,}248 known non-links and 3{,}498 test pairs. Actors have 5.4 keywords on average. One actor has 361 links, while most actors have only a few.
 
-A feature can leak the answer. If a known link stays in the graph while we compute its features, its two actors are at distance 1, and a model learns this shortcut. Test links are not in the graph, so the shortcut fails there. We therefore \textbf{hide 330 links, compute features on the remaining graph, and use the hidden links as positive examples}, together with 330 non-links. We repeat this 6 times per experiment and 12 times for the final model. The given graph is connected even though the test links were deleted, so we only hide links whose removal keeps it connected. This makes the training pairs similar to the test pairs.
+A feature can leak the answer. If a known link stays in the graph while we compute its features, its two actors are at distance 1, and a model learns this shortcut. Test links are not in the graph, so the shortcut fails there. We therefore \textbf{hide 330 links, compute features on the remaining graph, and use the hidden links as positive examples}, together with 330 non-links. We repeat this 6 times per experiment and 12 times for our first submission. The given graph is connected even though the test links were deleted, so we only hide links whose removal keeps it connected. This makes the training pairs similar to the test pairs.
 
 \subsection{Features and motivation}
 
