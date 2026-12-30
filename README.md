@@ -22,12 +22,16 @@ Average over our 8 final validation splits (splits 9-16 in the report):
 | LightGBM | 0.883 | 0.803 |
 | GNN (GraphSAGE) | 0.863 | 0.774 |
 | GraphSAGE + pair features | 0.885 | 0.804 |
-| **Ensemble (submitted)** | 0.884 | 0.802 |
+| Ensemble (first submission) | 0.884 | 0.802 |
+| **Two-graph method, several passes (final submission)** | **0.905** | **0.822** |
 
-- The submitted file scored **0.79492** on the public Kaggle leaderboard.
-- The ensemble averages LightGBM, logistic regression, random forest and the GNN.
-- Accuracy changes by about 0.01 to 0.02 between splits, so all models except the plain GNN
-  are practically equal.
+- The final submission scored **0.82598** on the public Kaggle leaderboard (the first one: 0.79492).
+- The final method also uses the unlabelled test pairs (never their labels): actors that appear in
+  many test pairs are more likely to have missing links. It then predicts in several passes, adding
+  its own predicted links to the graph each time.
+- The first ensemble averages LightGBM, logistic regression, random forest and the GNN.
+- Accuracy changes by about 0.01 to 0.02 between splits, so the first models, except the
+  plain GNN, are practically equal.
 - The graph features carry almost all the signal. The keywords alone are close to guessing.
 
 ## Folder structure
@@ -36,7 +40,7 @@ Average over our 8 final validation splits (splits 9-16 in the report):
 code/          all scripts (see below)
 report/        report.pdf, its LaTeX source report.tex, and the figures
 results/       tables written by the experiments
-submissions/   submission_final.csv, the file uploaded to Kaggle
+submissions/   submission_transductive.csv (final) and submission_final.csv (first)
 data/          the Kaggle files go here (not in this repository)
 ```
 
@@ -51,13 +55,18 @@ You need Python 3.11 or newer (we used 3.13) and about 16 GB of memory. No GPU i
    ```
    pip install -r code/requirements.txt
    ```
-3. Run everything (about 20 minutes on 4 CPU cores):
+3. Run everything (about 40 minutes on 4 CPU cores):
    ```
    bash code/run_all.sh data
    ```
 
-This writes `submissions/submission_final.csv` again, together with the tables in `results/`
-and the figures. All random seeds are fixed.
+This writes both submission files again, together with the tables in `results/` and the figures.
+All random seeds are fixed, but small differences between computers are possible.
+
+To create only the final submission (about 17 minutes, no other step needed):
+```
+python3 code/transductive.py data results submissions/submission_transductive.csv
+```
 
 ## The code
 
@@ -67,7 +76,8 @@ and the figures. All random seeds are fixed.
 | `build_tables.py` | makes the 16 validation splits and the final training table |
 | `experiments.py` | tests the feature groups, tunes the models and compares them |
 | `gnn.py` | the GCN and GraphSAGE networks |
-| `final.py` | trains the chosen ensemble and writes the Kaggle file |
+| `final.py` | trains the first ensemble and writes its Kaggle file |
+| `transductive.py` | the final method: uses the test pairs, predicts in several passes, writes the final Kaggle file |
 | `extra_experiments.py` | more training data, and a GNN that also uses the pair features |
 | `make_numbers.py` | collects the result numbers for the report |
 | `plot_figures.py` | draws the figures |

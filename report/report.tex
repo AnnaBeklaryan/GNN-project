@@ -105,11 +105,43 @@ Figure~\ref{fig:models} shows that the first four models are practically equal: 
 
 The plain GNN is weaker. A likely reason is that it must learn from a small, sparse graph what the handmade features give directly, and two layers do not see long paths. Keywords as input lowered its best tuning AUC from 0.862 to 0.856, which agrees with Figure~\ref{fig:features}. With pair features as input, GraphSAGE reaches the level of the other models. However, the same network without graph layers has almost the same final AUC (0.885), so the gain comes from the features and not from message passing.
 
-\textbf{Final model.} We added models one at a time to an average of score ranks while the tuning AUC improved. This selected LightGBM, logistic regression, random forest and the plain GNN. We submitted this ensemble because it had the best tuning AUC of the models in our main comparison, although its final accuracy is not better than that of the best single models. It is trained on all known pairs, with 5 random starts for the GNN, and labels the top half of the test pairs as links. Its public Kaggle score is 0.79492, close to our own estimate.
+\textbf{First ensemble.} We added models one at a time to an average of score ranks while the tuning AUC improved. This selected LightGBM, logistic regression, random forest and the plain GNN. This was our first submission, because it had the best tuning AUC of the models in this comparison, although its final accuracy is not better than that of the best single models. It is trained on all known pairs, with 5 random starts for the GNN, and labels the top half of the test pairs as links. Its public Kaggle score is 0.79492, close to our own estimate.
 
-\textbf{What did not help.} We also trained the feature-based models on 12 rounds of hidden links instead of 6. An average of logistic regression, random forest and LightGBM then has a tuning AUC of 0.881 and a final accuracy of 0.806. This is not a clear gain, so we kept the submission. Very different models all stop at about 80\% accuracy. This suggests that the limit comes from the information in our features and not from the classifier.
+\textbf{What did not help.} We also trained the feature-based models on 12 rounds of hidden links instead of 6. An average of logistic regression, random forest and LightGBM then has a tuning AUC of 0.881 and a final accuracy of 0.806. This is not a clear gain. Very different models all stop at about 80\% accuracy. This suggests that the limit comes from the information in our features and not from the classifier.
 
-\textbf{Reproducibility.} The script \texttt{code/run\_all.sh} runs every step with fixed seeds on the competition data only. A second run in a clean folder gave an identical submission file.
+\subsection{Final model: using the unlabelled test pairs}
+\label{sec:final}
+
+\textbf{Motivation.} If the features are the limit, we need new information. Known non-links look like random pairs: the number of non-links of an actor has almost no correlation with the number of links ($-0.03$). Links gather around popular actors. The number of test pairs that contain an actor has a correlation of 0.70 with the known links of this actor. So the list of test pairs is informative, even without labels. Learning that also uses the unlabelled test inputs is called \emph{transductive}. We never use test labels, which we do not have.
+
+\textbf{Method.} We call all pairs without a visible label \emph{candidates}: the test pairs, mixed with the hidden links and the non-links that we use for training. We predict in several passes.
+\begin{itemize}
+    \item \textbf{Pass 1} adds features of the graph formed by the candidates: how many other candidate pairs contain $u$ and $v$, and short paths that use candidate pairs.
+    \item \textbf{Passes 2--5} add every candidate to the known graph as a link, weighted by its predicted probability from the previous pass. We then compute the graph features again. For training pairs these probabilities come from 4-fold cross-validation, so a model never scores a pair it was trained on.
+\end{itemize}
+Every pass averages logistic regression, random forest and LightGBM over 6 rounds of hidden links. The final score is the average rank of passes 3--5. We chose the number of rounds and passes on splits 1--8.
+
+\begin{table}[!htb]
+    \centering
+    \caption{Effect of the passes. The last row is the submitted method. All rows use the same three classifiers.}
+    \label{tab:passes}
+    \begin{tabular}{lccc}
+        \toprule
+        Features & Tuning AUC & Final AUC & Final accuracy \\
+        \midrule
+        Known graph only & 0.878 & 0.884 & $0.804 \pm 0.012$ \\
+        Pass 1: with candidate graph & 0.888 & 0.895 & $0.813 \pm 0.011$ \\
+        Pass 2: with predicted links & 0.897 & 0.904 & $0.821 \pm 0.011$ \\
+        Average of passes 3--5 & 0.898 & 0.905 & $0.822 \pm 0.011$ \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\textbf{Result.} Table~\ref{tab:passes} shows that both ideas help, and that more than three passes change little. On splits 9--16 the accuracy rises from 0.802 for the first ensemble to 0.822. The submission averages 4 random seeds, trains on all known pairs and labels the top half of the test pairs as links. Its public Kaggle score is \textbf{0.82598}, compared with 0.79492 for the first ensemble and close to our own estimate.
+
+\textbf{Limitation.} Part of the gain comes from how the test pairs were chosen, with random pairs as non-links. The method needs a list of candidate pairs of this kind, and would help less if the non-links were chosen differently.
+
+\textbf{Reproducibility.} The script \texttt{code/run\_all.sh} runs every step with fixed seeds on the competition data only. The final submission is written by \texttt{code/transductive.py}. Small differences between computers are possible: on a second machine, the first ensemble gave the same label for 98.9\% of the test pairs.
 
 
 % ============================================================
