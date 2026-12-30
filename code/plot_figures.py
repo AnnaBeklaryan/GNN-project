@@ -52,14 +52,15 @@ save(fig, "feature_groups")
 
 # Figure 2: accuracy of every model on each of the 8 final splits, with the AUC values beside it
 mc = pd.read_csv(f"{R}/model_comparison.csv").set_index("model")
-ex = pd.read_csv(f"{R}/extra_experiments.csv").set_index("model")
+ex = pd.concat([pd.read_csv(f"{R}/{f}.csv") for f in ("extra_experiments", "transductive")]).set_index("model")
 tr = pd.read_csv(f"{R}/train_auc.csv").set_index("model").train_AUC
-s = pd.concat([pd.read_csv(f"{R}/split_scores.csv"), pd.read_csv(f"{R}/split_scores_extra.csv")])
+s = pd.concat([pd.read_csv(f"{R}/{f}.csv") for f in ("split_scores", "split_scores_extra", "split_scores_transductive")])
+s = s[s.split >= 9]                                    # the final splits only
 models = {"Logistic regression": "Logistic regression", "SVM (RBF)": "SVM (RBF)", "Random forest": "Random forest",
           "LightGBM": "LightGBM", "GNN": "GNN (GraphSAGE)", "GraphSAGE + pair features": "GraphSAGE + pair features",
-          "Ensemble": "Ensemble (first)"}
+          "Ensemble": "Ensemble (first)", "final (average of passes 3-5)": "Final method (submitted)"}
 COLX = [1.12, 1.31, 1.49, 1.67]                        # x positions of the four number columns
-fig, a = plt.subplots(figsize=(6.5, 2.05))
+fig, a = plt.subplots(figsize=(6.5, 2.25))
 fig.subplots_adjust(left=0.29, right=0.675, top=0.83, bottom=0.2)
 for i, m in enumerate(models):
     v = s[s.model == m].accuracy.to_numpy()
@@ -73,5 +74,5 @@ clean(a, list(models.values())); a.set_xlabel("Accuracy");
 for x, c in zip(COLX, ["Mean\naccuracy", "Train\nAUC", "Tuning\nAUC", "Final\nAUC"]):
     a.text(x, -0.75, c, ha="center", va="bottom", fontsize=8, transform=a.get_yaxis_transform())
 a.legend(loc="lower center", bbox_to_anchor=(0.45, 1.0), ncol=2, frameon=False, fontsize=8, columnspacing=1.2, handletextpad=0.4)
-a.set_xticks([0.76, 0.78, 0.80, 0.82])
+a.set_xticks([0.76, 0.78, 0.80, 0.82, 0.84])
 save(fig, "model_comparison")

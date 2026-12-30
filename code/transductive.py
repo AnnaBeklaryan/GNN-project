@@ -1,4 +1,4 @@
-"""Step 7: use the unlabelled test pairs, and predict in several passes.
+"""Final method: use the unlabelled test pairs, and predict in several passes.
 
 Idea
 ----
